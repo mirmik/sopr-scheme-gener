@@ -66,3 +66,24 @@ def test_all_rod_system_1_scene_features_render():
 	assert index.get("rod-force/2") is not None
 	assert index.get("endpoint/left/support") is not None
 	assert index.get("endpoint/right/support") is not None
+
+
+def test_force_length_setting_reaches_the_rendered_scene():
+	args = build_parser().parse_args(
+		["--type", "rod-system-1", "--no-maximize", "--error"]
+	)
+	context = create_runtime(args)
+	try:
+		scheme = context.controller.current_scheme
+		_set(scheme.task["betsect"][1], F="+", Ftxt="P", F2="-", F2txt="Q")
+		scheme.force_arrow_length.set(36)
+		context.app.processEvents()
+		context.canvas.make_image()
+		index = context.canvas.scene_interaction.index
+		for object_id in ("force/1", "rod-force/1"):
+			arrow = index.get(object_id).item.children[0]
+			assert abs(arrow.end.y - arrow.start.y) == 36
+		settings = context.document.snapshot()["settings"]
+		assert settings["Длина стрелок сил (0 — авто):"] == 36
+	finally:
+		context.window.close()
