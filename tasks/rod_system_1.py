@@ -196,6 +196,9 @@ class ConfWidget_T2(common.ConfWidget):
 			"Вынос стрелок для сил в стержнях:", "int", "28"
 		)
 		self.shemetype.arrow_size = self.sett.add("Размер стрелок сил:", "int", "14")
+		self.shemetype.force_arrow_length = self.sett.add(
+			"Длина стрелок сил (0 — авто):", "int", "0"
+		)
 		self.sett.updated.connect(self.redraw)
 		self.shemetype.texteditor = QTextEdit()
 		self.shemetype.texteditor.textChanged.connect(self.redraw)
@@ -252,6 +255,7 @@ class PaintWidget_T2(paintwdg.PaintWidget):
 			right_margin=self.shemetype.dimlines_level2.get(),
 			rod_force_offset=self.shemetype.sterzn_off.get(),
 			arrow_size=self.shemetype.arrow_size.get(),
+			force_arrow_length=self.shemetype.force_arrow_length.get(),
 			font_size=self.shemetype.font_size.get(),
 			line_width=self.shemetype.line_width.get(),
 			left_support=self.shemetype.zadelka1.get(),

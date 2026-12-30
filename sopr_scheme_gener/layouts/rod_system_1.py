@@ -40,6 +40,7 @@ class RodSystem1LayoutSettings:
 	left_support: str = "нет"
 	right_support: str = "нет"
 	highlighted_node: int = -1
+	force_arrow_length: float = 0.0
 
 
 def _value(record, name, default=None):
@@ -369,9 +370,22 @@ class RodSystem1LayoutBuilder:
 		left_span = 60.0
 		right_span = 30.0 if not has_right else 10.0 + settings.right_margin
 		up_span = 30.0
-		down_span = (
-			30.0 if has_negative else 10.0 + settings.dimension_level
-		) + settings.text_height
+		# Moving the dimension lines above the base must not reverse the forces.
+		dimension_distance = abs(settings.dimension_level)
+		lower_length = upper_length = rod_force_length = settings.force_arrow_length
+		if settings.force_arrow_length <= 0:
+			clearance = dimension_distance - settings.base_height
+			lower_length = max(settings.arrow_size, clearance * 2 / 3)
+			upper_length = max(settings.arrow_size, dimension_distance * 2 / 3)
+			rod_force_length = 28.0
+
+		down_span = 30.0 if has_negative else 10.0 + dimension_distance
+		if not has_negative and any(
+			_value(node, "l", 0) > 0 and _value(node, "F", "нет") != "нет"
+			for node in nodes
+		):
+			down_span = max(down_span, 10.0 + settings.base_height + lower_length)
+		down_span += settings.text_height
 		minimum = min(0, *(_value(node, "l", 0) for node in nodes))
 		maximum = max(0, *(_value(node, "l", 0) for node in nodes))
 		free_height = settings.height - up_span - down_span
@@ -662,18 +676,9 @@ class RodSystem1LayoutBuilder:
 			x = x_positions[index]
 			length = _value(node, "l", 0)
 			if force != "нет":
-				if length > 0:
-					base = Point(x, base_bottom)
-					arrow_length = (
-						settings.dimension_level - settings.base_height
-					) * 2 / 3
-					start = Point(x, base.y + arrow_length)
-					end = base
-				else:
-					base = Point(x, base_y)
-					arrow_length = settings.dimension_level * 2 / 3
-					start = Point(x, base.y - arrow_length)
-					end = base
+				base = Point(x, base_bottom if length > 0 else base_y)
+				start = Point(x, base.y + (lower_length if length > 0 else -upper_length))
+				end = base
 				if force == "-":
 					start, end = end, start
 				children = [
@@ -723,7 +728,7 @@ class RodSystem1LayoutBuilder:
 			rod_force = _value(node, "F2", "нет")
 			if rod_force != "нет" and length:
 				center_y = base_y - length * height_scale / 2
-				delta = -28 if rod_force == "+" else 28
+				delta = -rod_force_length if rod_force == "+" else rod_force_length
 				left = Point(x - settings.rod_force_offset, center_y)
 				right_point = Point(x + settings.rod_force_offset, center_y)
 				children = [
@@ -749,8 +754,8 @@ class RodSystem1LayoutBuilder:
 				if rod_force_text:
 					children.append(
 						_text_by_points(
-							Point(left.x, center_y - settings.dimension_level / 5),
-							Point(left.x, center_y + settings.dimension_level / 5),
+							Point(left.x, center_y - rod_force_length / 2),
+							Point(left.x, center_y + rod_force_length / 2),
 							rod_force_text,
 							style,
 							text_metrics,

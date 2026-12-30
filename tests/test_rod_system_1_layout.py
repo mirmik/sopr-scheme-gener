@@ -202,3 +202,70 @@ def test_rod_system_1_has_no_legacy_subject_painting_path():
 		"self.painter.draw",
 	):
 		assert forbidden not in widget_source
+
+
+@pytest.mark.parametrize("direction, sign", [("+", -1), ("-", 1)])
+def test_custom_force_length_preserves_arrow_heads_and_label_offsets(direction, sign):
+	task = _task()
+	task["betsect"][2].update(
+		F=direction, Ftxt="P", F2=direction, F2txt="Q", force_text_offset_y=7
+	)
+	scene = RodSystem1LayoutBuilder().build(
+		task,
+		RodSystem1LayoutSettings(400, 250, 125, force_arrow_length=42),
+		FixedTextMetrics(),
+	)
+	index = _index(scene)
+	arrow = index.get("force/2").item.children[0]
+	pair = index.get("rod-force/2").item.children[:2]
+	for item in (arrow, *pair):
+		assert item.end.y - item.start.y == pytest.approx(sign * 42)
+		assert item.head_length == 14
+	text = index.get("force/2/text").item
+	assert text.position.y == pytest.approx((arrow.start.y + arrow.end.y) / 2 + 5 + 7)
+
+
+def test_negative_dimension_level_does_not_reverse_forces_or_move_their_labels():
+	task = _task()
+	task["betsect"][2].update(Ftxt="P", F2="+", F2txt="Q")
+	task["betsect"][3].update(F="-", Ftxt="R")
+
+	def render(level):
+		return _index(RodSystem1LayoutBuilder().build(
+			task,
+			RodSystem1LayoutSettings(400, 250, 125, dimension_level=level),
+			FixedTextMetrics(),
+		))
+
+	positive = render(80)
+	negative = render(-80)
+	for object_id in ("force/2", "force/3", "rod-force/2"):
+		assert negative.get(object_id).item == positive.get(object_id).item
+
+
+@pytest.mark.parametrize("level", [0, 22])
+def test_automatic_force_length_handles_zero_clearance(level):
+	task = _task()
+	task["betsect"][3].update(F="-")
+	scene = RodSystem1LayoutBuilder().build(
+		task,
+		RodSystem1LayoutSettings(400, 250, 125, dimension_level=level),
+		FixedTextMetrics(),
+	)
+	index = _index(scene)
+	for node in (2, 3):
+		arrow = index.get("force/{}".format(node)).item.children[0]
+		assert abs(arrow.end.y - arrow.start.y) >= arrow.head_length
+
+
+def test_long_force_below_base_stays_visible_with_dimensions_above():
+	task = _task()
+	task["betsect"][3]["l"] = 0
+	scene = RodSystem1LayoutBuilder().build(
+		task,
+		RodSystem1LayoutSettings(400, 250, 125, dimension_level=-80, force_arrow_length=90),
+		FixedTextMetrics(),
+	)
+	arrow = _index(scene).get("force/2").item.children[0]
+	assert arrow.start.y - arrow.end.y == pytest.approx(90)
+	assert arrow.start.y < 250
